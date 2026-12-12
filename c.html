@@ -48,6 +48,7 @@ p { margin: 4px 0; color: #6B625B; font-size: 14px }
 .dots i.on { width: 24px; background: #4473AE }
 .guide .next { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #7DABF7; color: #1A3A5C; font: 700 16px system-ui, sans-serif; cursor: pointer }
 a.open { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 14px; background: #7DABF7; color: #1A3A5C; font-weight: 700; text-decoration: none }
+#update.on { color: #D9534F; font-weight: 700 }
 </style>
 </head>
 <body>
@@ -62,7 +63,7 @@ a.open { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 14px
 <div><dt>Time control</dt><dd id="clock"></dd></div>
 </dl>
 <a class="open" id="open" href="#">Open in Beep Chess</a>
-<p>Installed it? Tap the link in your chat again.<br>Back on this page? Update Beep Chess.</p>
+<p>Installed it? Tap the link in your chat again.<br><span id="update">Back on this page? Update Beep Chess.</span></p>
 <p>Android only for now.</p>
 </main>
 <div class="veil" id="veil" role="dialog" aria-modal="true" aria-label="How it works">
@@ -143,7 +144,16 @@ var TIME = ["Watch your clock", "A wrong move costs <b>only its time</b>.<br>Run
 var SLIP = { 1: TIME, 2: LOSES };
 var payload = location.hash.slice(1);
 // A short link is letters and digits: anything else is not handed on.
-if (/^[0-9A-Za-z]+$/.test(payload)) document.getElementById("open").href = "intent://beep-chess.github.io/c?l=" + payload + "#Intent;scheme=https;package=app.beepchess;end";
+// An app from before short links (1.0.3 and older) cannot take it: the browser then goes to the store page, where
+// the app updates — a button that did nothing looked dead (12-12 «내가누를땐 그냥먹통같은데»).
+var STORE = "https://play.google.com/store/apps/details?id=app.beepchess";
+if (/^[0-9A-Za-z]+$/.test(payload)) document.getElementById("open").href = "intent://beep-chess.github.io/c?l=" + payload +
+  "#Intent;scheme=https;package=app.beepchess;S.browser_fallback_url=" + encodeURIComponent(STORE) + ";end";
+else document.getElementById("open").href = STORE;
+// Still here a moment after the tap: say why, in the page's own words.
+document.getElementById("open").addEventListener("click", function () {
+  setTimeout(function () { if (!document.hidden) document.getElementById("update").className = "on" }, 1500);
+});
 try {
   var seen = readShort(payload);
   var rule = SLIP[seen.rule];
