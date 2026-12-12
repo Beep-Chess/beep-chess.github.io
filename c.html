@@ -62,7 +62,7 @@ a.open { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 14px
 <div><dt>Time control</dt><dd id="clock"></dd></div>
 </dl>
 <a class="open" id="open" href="#">Open in Beep Chess</a>
-<p>Installed it? Tap the link in your chat again.</p>
+<p>Installed it? Tap the link in your chat again.<br>Back on this page? Update Beep Chess.</p>
 <p>Android only for now.</p>
 </main>
 <div class="veil" id="veil" role="dialog" aria-modal="true" aria-label="How it works">
@@ -142,7 +142,8 @@ var LOSES = ["One wrong move fails it", "A wrong move: the puzzle is <b>failed</
 var TIME = ["Watch your clock", "A wrong move costs <b>only its time</b>.<br>Run out of time and the puzzle is <b>failed</b>.", "&#9201;"];
 var SLIP = { 1: TIME, 2: LOSES };
 var payload = location.hash.slice(1);
-document.getElementById("open").href = "intent://beep-chess.github.io/c?l=" + payload + "#Intent;scheme=https;package=app.beepchess;end";
+// A short link is letters and digits: anything else is not handed on.
+if (/^[0-9A-Za-z]+$/.test(payload)) document.getElementById("open").href = "intent://beep-chess.github.io/c?l=" + payload + "#Intent;scheme=https;package=app.beepchess;end";
 try {
   var seen = readShort(payload);
   var rule = SLIP[seen.rule];
@@ -238,13 +239,15 @@ function range(low, high) {
 function readShort(text) {
   var DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   if (!text || text.length > 1024) throw 0;
-  var n = 0n, M = (1n << 64n) - 1n, h = 0n;
-  Array.from(text).forEach(function (c) { var d = DIGITS.indexOf(c); if (d < 0) throw 0; n = n * 62n + BigInt(d) });
+  // BigInt by name, never as a written-out big number: on a browser without it this throws here and the page stays
+  // plain, where the written form would stop the whole script — the button and the guide with it.
+  var B = BigInt, n = B(0), M = B("18446744073709551615"), h = B(0);
+  Array.from(text).forEach(function (c) { var d = DIGITS.indexOf(c); if (d < 0) throw 0; n = n * B(62) + B(d) });
   function mix(z) {
-    z = (z + 0x9E3779B97F4A7C15n) & M;
-    z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & M;
-    z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M;
-    return z ^ (z >> 31n);
+    z = (z + B("0x9E3779B97F4A7C15")) & M;
+    z = ((z ^ (z >> B(30))) * B("0xBF58476D1CE4E5B9")) & M;
+    z = ((z ^ (z >> B(27))) * B("0x94D049BB133111EB")) & M;
+    return z ^ (z >> B(31));
   }
   function word(v) { h = mix(h ^ BigInt(v)) }
   function uni(range) {
@@ -335,7 +338,7 @@ function readShort(text) {
     });
     if (sym([60, 1]) === 1) repeat(out.codes, function (k) { uni(out.codes - k) });
   }
-  var want = Number(h % 256n);
+  var want = Number(h % B(256));
   if (uni(256) !== want) throw 0;
   return out;
 }
