@@ -110,8 +110,8 @@ a.open { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 14px
 <path class="cut" d="M27.09 67 A38 38 0 0 1 60 10" fill="none" stroke="#D9534F" stroke-width="12"/>
 <text x="60" y="55" text-anchor="middle" font-size="20" font-weight="800" fill="#D9534F" id="cutmark">&minus;1/3</text>
 </svg>
-<h2 id="sliptitle">Every second counts</h2>
-<p id="slip">Wrong move: lose <b>1/3 of the time left</b>.<br>Missed puzzle: its <b>full clock</b> counts.</p>
+<h2 id="sliptitle">Watch your clock</h2>
+<p id="slip">Each wrong move costs <b>1/3 of the time left</b>.<br>Run out of time and the puzzle is <b>failed</b>.<br>To resign, hold an empty square. That fails it too.</p>
 </div>
 <div class="slide">
 <svg width="220" height="96" viewBox="0 0 220 96" aria-hidden="true">
@@ -121,7 +121,7 @@ a.open { display: block; margin: 24px 0 16px; padding: 15px; border-radius: 14px
 <text x="46" y="73" font-size="14" fill="#6B625B">Friend</text><text x="198" y="73" text-anchor="end" font-size="14" fill="#6B625B">4/5 &#183; 2:12.6</text>
 </svg>
 <h2>Who wins</h2>
-<p><b>More puzzles solved</b> wins.<br>Same count? <b>Less time</b> wins.<br>You won't just chase arrows&hellip; right?</p>
+<p><b>Most puzzles solved</b> wins.<br>Tied? The <b>faster time</b> wins.<br>You won't just chase arrows&hellip; right?</p>
 </div>
 <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
 <button class="next" id="next">Next</button>
@@ -139,8 +139,9 @@ var THEMES = { mate: "Mate", mate1: "Mate", mate2: "Mate", mate3: "Mate", fork: 
   endgame: "Endgame" };
 // What a wrong move does, by the link's first number (core SlipRule): before 1.2.0 it lost the puzzle, in 1.2.0 it cost
 // only time, from 1.2.1 it takes a third of the time left (12-07 «현재 남은시간의 1/3을 잃는것»).
-var LOSES = ["One wrong move loses it", "Wrong move: <b>loses the puzzle</b>.<br>Missed puzzle: its <b>full clock</b> counts.", "&#10005;"];
-var TIME = ["Every second counts", "Wrong move: costs <b>only its time</b>.<br>Missed puzzle: its <b>full clock</b> counts.", "&#9201;"];
+// The words chess sites use (12-12 «체스인다운표현을써» — lichess «Failed puzzles» · «ran out of time»).
+var LOSES = ["One wrong move fails it", "A wrong move: the puzzle is <b>failed</b>.<br>Run out of time and it is <b>failed</b> too.", "&#10005;"];
+var TIME = ["Watch your clock", "A wrong move costs <b>only its time</b>.<br>Run out of time and the puzzle is <b>failed</b>.", "&#9201;"];
 var SLIP = { 1: LOSES, 2: LOSES, 3: LOSES, 4: TIME, 5: TIME };
 var payload = location.hash.slice(1);
 document.getElementById("open").href = "intent://beep-chess.github.io/b?l=" + payload + "#Intent;scheme=https;package=app.beepchess;end";
@@ -164,7 +165,9 @@ try {
     document.getElementById("who").textContent = name + " challenges you";
     document.title = "Beep Chess · " + name + " challenges you";
   }
-  document.getElementById("set").textContent = seen.codes + " chess puzzles · " + seen.solved + "/" + seen.codes + " in " + time(seen.ms) + " to beat";
+  // The time of the solved puzzles only, as the app shows it (12-12 «시간떨어지면 틀린거로처리»); none solved, no time.
+  document.getElementById("set").textContent = seen.codes + " chess puzzles · " + seen.solved + "/" + seen.codes +
+    (seen.solved ? " in " + time(seen.ms) : "") + " to beat";
   // What the race is, plainly, before anyone taps (12-07 «다들 별생각없이 누르더라고»).
   if (seen.rules) {
     document.getElementById("theme").textContent = themes(seen.rules.themes);
@@ -235,20 +238,20 @@ function range(low, high) {
 function text(f) {
   var splits = f[10].split(" ");
   var solved = splits.filter(function (s) { return /^\d+$/.test(s) });
-  var ms = splits.reduce(function (sum, s) { return sum + (/^\d+$/.test(s) ? +s : +f[3] * 1000) }, 0);
+  var ms = solved.reduce(function (sum, s) { return sum + +s }, 0);
   return { name: f.length === 14 ? f[12] : "", codes: f[9].split(" ").length, solved: solved.length, ms: ms, clockS: +f[3],
     rules: { low: +f[4], high: +f[5], themes: f[7] } };
 }
 
 // Formats 3, 4 and 6 (12-07 «이거 너무 긴데»): bits after «3|», «4|» or «6|» — a number is five bits of length, then its digits. Clock, puzzles,
-// how each ended (0 = solved, then its ms; else lost, the whole clock) and the name come first, then the set's rules.
+// how each ended (0 = solved, then its ms; else failed, which adds no time) and the name come first, then the set's rules.
 function packed(b) {
   var at = 16;
   function bits(w) { var v = 0; for (var i = 0; i < w; i++, at++) v = v * 2 + ((b[at >> 3] >> (7 - (at & 7))) & 1); return v }
   function number() { return bits(bits(5)) }
   var clockS = number(), codes = number(), solved = 0, ms = 0;
   for (var i = 0; i < codes; i++) {
-    if (number() === 0) { solved++; ms += number() } else ms += clockS * 1000;
+    if (number() === 0) { solved++; ms += number() }
   }
   var name = new Uint8Array(number());
   for (var j = 0; j < name.length; j++) name[j] = bits(8);
